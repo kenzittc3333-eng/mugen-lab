@@ -2,22 +2,41 @@
 const synth=window.speechSynthesis,button=document.getElementById('speak'),stop=document.getElementById('speechStop'),select=document.getElementById('voiceChoice'),status=document.getElementById('speechStatus');
 let token=0;
 const editor=document.getElementById('speechText');
+const API='https://eihapfawmggmnxuewazr.supabase.co';
+const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVpaGFwZmF3bWdnbW54dWV3YXpyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDc0ODksImV4cCI6MjExMDUyMzQ4OX0.YdNvd95uD4zKnlgCcy2R8bIY5eWwwsx-zB9JqTd5Pno';
 const readingKey=i=>'mugen-kokoro-reading-v1:'+i;
-const savedStatus=document.createElement('p');
-savedStatus.setAttribute('aria-live','polite');
+let published={},admin=false,session=null,dirty=false;
+const sharedCacheKey='mugen-kokoro-shared-readings-v1';
+try{const cache=JSON.parse(localStorage.getItem(sharedCacheKey)||'{}');for(const [key,value] of Object.entries(cache)){if(Number.isInteger(Number(key))&&Number(key)>=0&&Number(key)<389&&typeof value==='string')published[key]=value;}}catch{}
+function cachePublished(){try{localStorage.setItem(sharedCacheKey,JSON.stringify(published));}catch{}}
+const savedStatus=document.createElement('p');savedStatus.setAttribute('aria-live','polite');
 editor.insertAdjacentElement('afterend',savedStatus);
-const saveButton=document.createElement('button');
-saveButton.type='button';saveButton.textContent='💾 読み方を保存';
+const saveButton=document.createElement('button');saveButton.type='button';saveButton.textContent='💾 読み方を全端末に保存';saveButton.hidden=true;
 savedStatus.insertAdjacentElement('afterend',saveButton);
-const saveNote=document.createElement('p');
-saveNote.textContent='修正は自動保存されます。同じ端末・同じブラウザで次回も使えます。';
-saveButton.insertAdjacentElement('afterend',saveNote);
-function loadReading(){try{const saved=localStorage.getItem(readingKey(index));return saved===null?(speechTexts[index]||''):saved;}catch(e){return speechTexts[index]||'';}}
-function saveReading(){try{localStorage.setItem(readingKey(index),editor.value);savedStatus.textContent='✓ このカードの読み方を保存しました。';return true;}catch(e){savedStatus.textContent='保存できませんでした。ブラウザの保存設定・空き容量を確認してください。';return false;}}
-function restoreReading(){editor.value=loadReading();savedStatus.textContent='';}
-editor.addEventListener('input',()=>{cancel();saveReading();});
-saveButton.onclick=saveReading;
-restoreReading();
+const saveNote=document.createElement('p');saveNote.textContent='管理者が保存した読み方を全端末で使います。';saveButton.insertAdjacentElement('afterend',saveNote);
+const panel=document.createElement('details');
+panel.innerHTML='<summary>管理者ログイン</summary><form><label>メールアドレス<input type="email" name="email" autocomplete="username" required></label><label>パスワード<input type="password" name="password" autocomplete="current-password" required></label><button type="submit">ログイン</button></form><button type="button" data-logout hidden>ログアウト</button><button type="button" data-import hidden>この端末の保存済みの読み方を一括反映</button><p data-auth role="status"></p>';
+saveNote.insertAdjacentElement('afterend',panel);
+const authStatus=panel.querySelector('[data-auth]'),form=panel.querySelector('form'),logout=panel.querySelector('[data-logout]'),importButton=panel.querySelector('[data-import]');
+editor.readOnly=true;
+async function request(path,options={}){
+ const response=await fetch(API+path,{...options,headers:{apikey:KEY,Authorization:'Bearer '+(session?.access_token||KEY),'Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(15000)});
+ const body=await response.text();let data;try{data=body?JSON.parse(body):null;}catch{data=null;}
+ if(!response.ok)throw new Error('通信または権限の確認に失敗しました。');return data;
+}
+function loadReading(){if(Object.hasOwn(published,index))return published[index];return speechTexts[index]||'';}
+function restoreReading(){editor.value=loadReading();dirty=false;savedStatus.textContent='';if(admin){try{const draft=localStorage.getItem(readingKey(index));if(draft!==null&&draft!==editor.value){editor.value=draft;dirty=true;savedStatus.textContent='この端末の下書きです。「全端末に保存」で公開できます。';}}catch{}}}
+function setAdmin(value){admin=value;editor.readOnly=!admin;saveButton.hidden=!admin;logout.hidden=!session;importButton.hidden=!admin;form.hidden=admin;restoreReading();}
+async function refreshReadings(){try{const rows=await request('/rest/v1/kokoro_readings?select=card_index,reading');published=Object.fromEntries(rows.map(r=>[r.card_index,r.reading]));cachePublished();if(!dirty)restoreReading();saveNote.textContent='管理者が保存した読み方を全端末で使います。';}catch{saveNote.textContent='共通の読み方を取得できません。接続を確認してページを開き直してください。';}}
+async function checkAdmin(){try{const rows=await request('/rest/v1/kokoro_reading_admins?select=user_id');setAdmin(rows.length>0);authStatus.textContent=admin?'管理者としてログイン中です。':'このアカウントには編集権限がありません。';}catch{setAdmin(false);authStatus.textContent='管理者権限を確認できませんでした。';}}
+form.onsubmit=async e=>{e.preventDefault();authStatus.textContent='確認しています…';try{session=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:form.elements.email.value,password:form.elements.password.value})});form.elements.password.value='';await checkAdmin();}catch{session=null;setAdmin(false);authStatus.textContent='ログインできませんでした。メールアドレスとパスワード、通信状態を確認してください。';}};
+logout.onclick=async()=>{try{await request('/auth/v1/logout',{method:'POST'});}catch{}session=null;setAdmin(false);authStatus.textContent='ログアウトしました。';};
+editor.addEventListener('input',()=>{if(!admin)return;cancel();dirty=true;try{localStorage.setItem(readingKey(index),editor.value);savedStatus.textContent='下書きを端末に保存しました。全端末への反映は保存ボタンを押してください。';}catch{savedStatus.textContent='下書きを保存できません。全端末への保存をお試しください。';}});
+saveButton.onclick=async()=>{if(!admin)return;const card=index,reading=editor.value;if(!reading.trim()){savedStatus.textContent='読み方を入力してください。';return;}saveButton.disabled=true;try{await request('/rest/v1/kokoro_readings?on_conflict=card_index',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({card_index:card,reading,updated_at:new Date().toISOString()})});published[card]=reading;cachePublished();try{if(localStorage.getItem(readingKey(card))===reading)localStorage.removeItem(readingKey(card));}catch{}if(index===card&&editor.value===reading){dirty=false;savedStatus.textContent='✓ 全端末で使う読み方を保存しました。';}}catch{savedStatus.textContent='共通保存できませんでした。下書きは残っています。ログインと通信状態を確認してください。';}finally{saveButton.disabled=false;}};
+importButton.onclick=async()=>{if(!admin)return;const rows=[];try{for(let i=0;i<speechTexts.length;i++){const reading=localStorage.getItem(readingKey(i));if(reading!==null&&reading.trim())rows.push({card_index:i,reading,updated_at:new Date().toISOString()});}if(!rows.length){authStatus.textContent='この端末に未反映の読み方はありません。';return;}if(!confirm(rows.length+'枚の下書きを全端末へ反映しますか？'))return;importButton.disabled=true;await request('/rest/v1/kokoro_readings?on_conflict=card_index',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify(rows)});for(const r of rows){published[r.card_index]=r.reading;try{localStorage.removeItem(readingKey(r.card_index));}catch{}}cachePublished();restoreReading();authStatus.textContent=rows.length+'枚の読み方を全端末に保存しました。';}catch{authStatus.textContent='一括反映できませんでした。通信とログインを確認してください。';}finally{importButton.disabled=false;}};
+restoreReading();refreshReadings();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshReadings();});
+setInterval(()=>{if(!document.hidden)refreshReadings();},60000);
 function voices(){if(!synth)return;const old=select.value;const list=synth.getVoices().filter(v=>/^ja([-_]|$)/i.test(v.lang));list.sort((a,b)=>score(b)-score(a));select.replaceChildren();for(const v of list){const o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name;select.append(o)}if(list.some(v=>v.voiceURI===old))select.value=old;if(!list.length){const o=document.createElement('option');o.value='';o.textContent='端末の日本語音声';select.append(o)}}
 function score(v){return /female|女性|kyoko|haruka|nanami|ayumi|mizuki|shiori|sayaka/i.test(v.name)&&!/otoya|\bmale\b|男性/i.test(v.name)?10:/Google.*日本語|Microsoft.*Nanami/i.test(v.name)?8:0}
 function cancel(){token++;if(synth)synth.cancel();button.disabled=false;button.textContent='🔊 読み上げ';}
