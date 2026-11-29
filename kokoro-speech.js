@@ -38,12 +38,33 @@ importButton.onclick=async()=>{if(!admin)return;const rows=[];try{for(let i=0;i<
 restoreReading();refreshReadings();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshReadings();});
 setInterval(()=>{if(!document.hidden)refreshReadings();},60000);
-function voices(){if(!synth)return;const old=select.value;const list=synth.getVoices().filter(v=>/^ja([-_]|$)/i.test(v.lang));list.sort((a,b)=>score(b)-score(a));select.replaceChildren();for(const v of list){const o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name;select.append(o)}if(list.some(v=>v.voiceURI===old))select.value=old;if(!list.length){const o=document.createElement('option');o.value='';o.textContent='端末の日本語音声';select.append(o)}}
+const voicePrefsKey='mugen-kokoro-voice-preferences-v1';
+let voicePrefs={};try{voicePrefs=JSON.parse(localStorage.getItem(voicePrefsKey)||'{}')||{};}catch{}
+const voiceStyles=[
+{id:'standard',name:'標準',rate:.9,pitch:1.08},
+{id:'gentle',name:'やさしい（少し高め・ゆったり）',rate:.82,pitch:1.2},
+{id:'bright',name:'明るい（高め・軽快）',rate:1.06,pitch:1.4},
+{id:'calm',name:'落ち着いた（少し低め）',rate:.85,pitch:.9},
+{id:'deep',name:'低め（重厚な響き）',rate:.86,pitch:.65},
+{id:'slow',name:'ゆっくり（聞き取りやすく）',rate:.68,pitch:1}
+];
+const styleLabel=document.createElement('label');styleLabel.htmlFor='voiceStyle';styleLabel.textContent='読み上げ方を選ぶ（6種類）';
+const styleSelect=document.createElement('select');styleSelect.id='voiceStyle';
+for(const style of voiceStyles){const option=document.createElement('option');option.value=style.id;option.textContent=style.name;styleSelect.append(option);}
+if(voiceStyles.some(s=>s.id===voicePrefs.style))styleSelect.value=voicePrefs.style;else styleSelect.value='standard';
+select.insertAdjacentElement('afterend',styleLabel);styleLabel.insertAdjacentElement('afterend',styleSelect);
+const voiceHelp=document.createElement('p');voiceHelp.textContent='同じ声でも、高さと速さを変えて楽しめます。声の種類や変化の幅は端末によって異なります。';
+styleSelect.insertAdjacentElement('afterend',voiceHelp);
+const voiceRefresh=document.createElement('button');voiceRefresh.type='button';voiceRefresh.textContent='声の一覧を更新';voiceHelp.insertAdjacentElement('afterend',voiceRefresh);
+function saveVoicePrefs(){voicePrefs={voice:select.value,style:styleSelect.value};try{localStorage.setItem(voicePrefsKey,JSON.stringify(voicePrefs));}catch{}}
+function voices(){if(!synth)return;const old=select.value||voicePrefs.voice;const list=synth.getVoices().filter(v=>/^ja([-_]|$)/i.test(v.lang));list.sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name,'ja'));select.replaceChildren();for(const v of list){const o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name+(v.default?'（端末の標準）':'');select.append(o)}if(list.some(v=>v.voiceURI===old))select.value=old;if(!list.length){const o=document.createElement('option');o.value='';o.textContent='端末の日本語音声';select.append(o)}}
+styleSelect.onchange=()=>{cancel();saveVoicePrefs();status.textContent='読み上げ方を変更しました。「読み上げ」でお聞きください。';};
+voiceRefresh.onclick=()=>{voices();status.textContent='使える日本語音声を確認しました。声の一覧から選べます。';};
 function score(v){return /female|女性|kyoko|haruka|nanami|ayumi|mizuki|shiori|sayaka/i.test(v.name)&&!/otoya|\bmale\b|男性/i.test(v.name)?10:/Google.*日本語|Microsoft.*Nanami/i.test(v.name)?8:0}
 function cancel(){token++;if(synth)synth.cancel();button.disabled=false;button.textContent='🔊 読み上げ';}
 if(!synth||!window.SpeechSynthesisUtterance){button.disabled=true;status.textContent='このブラウザでは読み上げに対応していません。';return;}
 voices();synth.addEventListener('voiceschanged',voices);select.addEventListener('pointerdown',voices);
-button.onclick=()=>{cancel();const text=document.getElementById('speechText').value;if(!text||!text.trim()){status.textContent='このカードの文章を読み取れませんでした。';return;}const current=token;const utterance=new SpeechSynthesisUtterance(text);utterance.lang='ja-JP';utterance.rate=.9;utterance.pitch=1.08;const voice=synth.getVoices().find(v=>v.voiceURI===select.value);if(voice)utterance.voice=voice;utterance.onstart=()=>{if(current!==token)return;button.textContent='🔊 読み上げ中';status.textContent='読み上げ中です。';};utterance.onend=()=>{if(current!==token)return;button.textContent='🔊 もう一度聞く';status.textContent='読み上げが終わりました。';};utterance.onerror=e=>{if(current!==token)return;button.textContent='🔊 読み上げ';status.textContent=e.error==='not-allowed'?'もう一度「読み上げ」を押してください。':'読み上げできませんでした。端末の日本語音声設定を確認してください。';};status.textContent='音声を準備しています。';synth.speak(utterance);};
-stop.onclick=()=>{cancel();status.textContent='停止しました。';};select.onchange=()=>{cancel();status.textContent='声を変更しました。';};
-const originalShow=show;show=function(){cancel();originalShow();restoreReading();status.textContent='女性の声を優先します。声は下の欄で選べます。';};restoreReading();window.addEventListener('pagehide',cancel);
+button.onclick=()=>{cancel();const text=document.getElementById('speechText').value;if(!text||!text.trim()){status.textContent='このカードの文章を読み取れませんでした。';return;}const current=token;const utterance=new SpeechSynthesisUtterance(text);utterance.lang='ja-JP';const style=voiceStyles.find(s=>s.id===styleSelect.value)||voiceStyles[0];utterance.rate=style.rate;utterance.pitch=style.pitch;const voice=synth.getVoices().find(v=>v.voiceURI===select.value);if(voice)utterance.voice=voice;utterance.onstart=()=>{if(current!==token)return;button.textContent='🔊 読み上げ中';status.textContent='読み上げ中です。';};utterance.onend=()=>{if(current!==token)return;button.textContent='🔊 もう一度聞く';status.textContent='読み上げが終わりました。';};utterance.onerror=e=>{if(current!==token)return;button.textContent='🔊 読み上げ';status.textContent=e.error==='not-allowed'?'もう一度「読み上げ」を押してください。':'読み上げできませんでした。端末の日本語音声設定を確認してください。';};status.textContent='音声を準備しています。';synth.speak(utterance);};
+stop.onclick=()=>{cancel();status.textContent='停止しました。';};select.onchange=()=>{cancel();saveVoicePrefs();status.textContent='声を変更しました。「読み上げ」でお聞きください。';};
+const originalShow=show;show=function(){cancel();originalShow();restoreReading();status.textContent='声と6種類の読み上げ方を組み合わせて選べます。';};restoreReading();window.addEventListener('pagehide',cancel);
 })();
