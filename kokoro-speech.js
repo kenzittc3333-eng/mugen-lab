@@ -17,6 +17,7 @@ const saveNote=document.createElement('p');saveNote.textContent='管理者が保
 const panel=document.createElement('details');
 panel.innerHTML='<summary>管理者ログイン</summary><form><label>メールアドレス<input type="email" name="email" autocomplete="username" required></label><label>パスワード<input type="password" name="password" autocomplete="current-password" required></label><button type="submit">ログイン</button></form><button type="button" data-logout hidden>ログアウト</button><button type="button" data-import hidden>この端末の保存済みの読み方を一括反映</button><p data-auth role="status"></p>';
 saveNote.insertAdjacentElement('afterend',panel);
+const recoveryLink=document.createElement('a');recoveryLink.href='reset-password.html';recoveryLink.textContent='パスワードを忘れた方はこちら';panel.append(recoveryLink);
 const authStatus=panel.querySelector('[data-auth]'),form=panel.querySelector('form'),logout=panel.querySelector('[data-logout]'),importButton=panel.querySelector('[data-import]');
 editor.readOnly=true;
 async function request(path,options={}){
