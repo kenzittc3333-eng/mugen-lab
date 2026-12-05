@@ -45,6 +45,9 @@ footer{margin-top:22px;text-align:center;color:#8f613e;font-size:12px;line-heigh
 .grid button[aria-current=true]{background:#f16a25;color:#fff;border-color:#e95f1e}
 .grid button.review{border:2px solid #4e9764}
 @media(max-width:480px){.flash{padding:14px 10px}.center{gap:11px}.rank{padding:6px 10px}}
+
+/* Construction prompts: 150% preferred size, fit each full prompt on one line. */
+.flash.construction-mode .question{width:100%;max-width:100%;min-width:0;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;line-height:1.5;font-size:clamp(33px,8.1vw,54px)}
 </style>
 </head>
 <body>
@@ -222,6 +225,15 @@ function speak() {
   utterance.rate = Number($('rate').value);
   speechSynthesis.speak(utterance);
 }
+function fitConstructionQuestion(){
+ const q=$('question');if(q.hidden||!$('flash').classList.contains('construction-mode'))return;
+ q.style.fontSize='';const preferred=parseFloat(getComputedStyle(q).fontSize);let lo=1,hi=preferred;
+ for(let n=0;n<16;n++){const mid=(lo+hi)/2;q.style.fontSize=mid+'px';if(q.scrollWidth<=q.clientWidth)lo=mid;else hi=mid;}
+ q.style.fontSize=Math.floor(lo*100)/100+'px';
+}
+window.addEventListener('resize',fitConstructionQuestion);
+new ResizeObserver(fitConstructionQuestion).observe($('question').parentElement);
+document.fonts.ready.then(fitConstructionQuestion);
 function show() {
   const card = order[index];
   $('rank').textContent = card ? card.number+' 番　'+card.unit : '復習';
@@ -240,7 +252,10 @@ function show() {
     if (figure.getAttribute('src') !== figures[card.figure]) figure.src = figures[card.figure];
     figure.alt = descriptions[card.figure];
   }
+  $('flash').classList.toggle('construction-mode',Boolean(card?.construction));
+  $('question').style.fontSize='';
   drawConstruction(card,revealed);
+  fitConstructionQuestion();
   $('flash').setAttribute('role',card?.construction ? 'group' : 'button');
   $('flash').setAttribute('tabindex',card?.construction ? '-1' : '0');
   $('flash').classList.toggle('answer-mode', revealed);
