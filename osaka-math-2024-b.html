@@ -71,7 +71,57 @@ dialog::backdrop{background:#0009}dialog .figure{max-width:none;border:0;cursor:
 .math-radicand{display:block;border-top:.065em solid currentColor;line-height:1.10;padding:.055em .065em 0 .018em;margin-left:-.018em}
 .figure svg text.math-figure-var{font-family:"MUGEN Math Italic","Cambria Math","Times New Roman",serif!important;font-style:italic!important;font-weight:400!important}
 .math-var + sup{font-style:normal}
-.data-table{border-collapse:collapse;width:100%;font-size:clamp(12px,2.8vw,17px);margin:12px 0;text-align:center}.data-table td{border:1px solid #e6bd91;padding:5px 4px}.data-table tr:first-child{background:#ffebcf;font-weight:800}.data-table tr:nth-child(even){background:#fff8eb}</style></head>
+.data-table{border-collapse:collapse;width:100%;font-size:clamp(12px,2.8vw,17px);margin:12px 0;text-align:center}.data-table td{border:1px solid #e6bd91;padding:5px 4px}.data-table tr:first-child{background:#ffebcf;font-weight:800}.data-table tr:nth-child(even){background:#fff8eb}
+/* MUGEN Unified Typography — math exam flashcards (2024–2026) */
+:root{
+  --mugen-copy-font:"Noto Sans JP","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,system-ui,sans-serif;
+  --mugen-copy-weight:600;
+  --mugen-ink:#27231f;
+  font-family:var(--mugen-copy-font);
+  font-weight:var(--mugen-copy-weight);
+}
+button,select{font-family:inherit}
+.question,.formula,.answer,.note,.frac,.math-root,.math-radicand,.data-table,.school,.choices{
+  font-family:var(--mugen-copy-font);
+  font-weight:var(--mugen-copy-weight);
+}
+.question,.formula,.note{color:var(--mugen-ink)}
+.answer{color:#b51e2f}
+.question small{color:#704e32;font-weight:var(--mugen-copy-weight)}
+/* Keep the mathematical italic letterforms, but give them the same visual weight
+   as the surrounding characters. Numeric symbols, fractions and radicals share
+   the main text family; the radical stroke and bar share currentColor. */
+.math-var{
+  font-weight:700!important;
+  font-synthesis:weight;
+  -webkit-text-stroke:.012em currentColor;
+  color:inherit;
+}
+.math-unit{font-family:var(--mugen-copy-font);font-weight:inherit;color:inherit}
+.math-root{vertical-align:-.12em}
+.math-root-hook path{stroke-width:2.1}
+.math-radicand{border-top-width:.09em}
+.frac>span:first-child{border-bottom-width:.09em}
+.math-var + sup{font-family:var(--mugen-copy-font);font-weight:inherit}
+.figure svg text,.figure svg .small,.figure svg .title{
+  font-family:var(--mugen-copy-font);
+  font-weight:var(--mugen-copy-weight);
+  fill:var(--mugen-ink);
+}
+.figure svg text.math-figure-var{
+  font-weight:700!important;
+  font-synthesis:weight;
+  stroke:var(--mugen-ink);
+  stroke-width:.13px;
+  paint-order:stroke fill;
+}
+.brand,h1,.sub,.mascot,.cheer,.badge,.ctrl,.rank,.rank b,.label,.note-title,.hint,.primary,.secondary,summary,.toast,footer b,.data-table tr:first-child,.school th{
+  font-weight:700;
+}
+.hint,footer{color:#745032}
+.details-content,footer{font-weight:var(--mugen-copy-weight)}
+/* Keep the marker contrast and the original orange layout. */
+</style></head>
 <body><main class="wrap">
 <header>
 <div class="brand">総合教育研究所　無限の可能性</div>
